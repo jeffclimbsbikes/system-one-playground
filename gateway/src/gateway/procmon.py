@@ -3,6 +3,9 @@
 Memory is the process's physical footprint (what Activity Monitor calls "Memory"), read
 with proc_pid_rusage. On Apple Silicon that includes Metal buffers in unified memory,
 which RSS does not, so MPS and MLX models are measured honestly. RSS is kept alongside.
+llama.cpp is the opposite case: it maps weights from disk, and macOS leaves mapped file
+pages out of the footprint but counts them in RSS. So each process counts as the larger
+of the two. An engine is its process plus everything it started.
 
 CPU is psutil's per-process CPU time; 100% means one core busy. GPU utilisation comes
 from the IOAccelerator's performance statistics (ioreg, no sudo) and is system-wide:
@@ -65,32 +68,57 @@ class ProcSample:
 
 
 class ProcessMeter:
-    """Samples one process. cpu_percent is measured between consecutive samples."""
+    """Samples a process and its descendants. cpu_percent is measured between consecutive samples."""
 
     def __init__(self, pid: int):
         self.proc = psutil.Process(pid)
         self._last: tuple[float, float] | None = None
 
+    def _descendants(self) -> list[psutil.Process]:
+        try:
+            return self.proc.children(recursive=True)
+        except psutil.Error:
+            return []
+
     def cpu_seconds(self) -> float:
-        t = self.proc.cpu_times()
-        return t.user + t.system
+        total = _cpu_seconds(self.proc)
+        for child in self._descendants():
+            try:
+                total += _cpu_seconds(child)
+            except psutil.Error:
+                pass
+        return total
 
     def sample(self) -> ProcSample | None:
+        now = time.monotonic()
         try:
-            with self.proc.oneshot():
-                now = time.monotonic()
-                cpu = self.cpu_seconds()
-                mem = self.proc.memory_info()
-                threads = self.proc.num_threads()
-        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            cpu, memory, rss, threads = _usage(self.proc)
+        except psutil.Error:
             return None
+        for child in self._descendants():
+            try:
+                usage = _usage(child)
+            except psutil.Error:
+                continue
+            cpu, memory, rss, threads = cpu + usage[0], memory + usage[1], rss + usage[2], threads + usage[3]
         percent = 0.0
         if self._last is not None and now > self._last[0]:
             percent = 100 * (cpu - self._last[1]) / (now - self._last[0])
         self._last = (now, cpu)
-        footprint = phys_footprint(self.proc.pid)
         return ProcSample(t=time.time(), cpu_percent=max(0.0, percent), cpu_seconds=cpu,
-                          footprint=footprint if footprint is not None else mem.rss, rss=mem.rss, threads=threads)
+                          footprint=memory, rss=rss, threads=threads)
+
+
+def _cpu_seconds(proc: psutil.Process) -> float:
+    t = proc.cpu_times()
+    return t.user + t.system
+
+
+def _usage(proc: psutil.Process) -> tuple[float, int, int, int]:
+    """(CPU seconds, memory, RSS, threads) of one process."""
+    with proc.oneshot():
+        rss = proc.memory_info().rss
+        return _cpu_seconds(proc), max(phys_footprint(proc.pid) or 0, rss), rss, proc.num_threads()
 
 
 _GPU_UTIL = re.compile(rb'"Device Utilization %"=(\d+)')

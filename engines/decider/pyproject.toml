@@ -1,9 +1,9 @@
 [project]
 name = "engine-decider"
 version = "0.1.0"
-requires-python = ">=3.12"
+requires-python = ">=3.13,<3.14"
 dependencies = [
-    "decider-ai[metal]==1.5.0",
+    "decider-ai[metal]==1.10.0",
     "labkit",
 ]
 

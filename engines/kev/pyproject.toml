@@ -1,14 +1,14 @@
 [project]
 name = "engine-kev"
 version = "0.1.0"
-requires-python = ">=3.12"
+requires-python = ">=3.13,<3.14"
 dependencies = [
     "kev[serve]",
     "labkit",
 ]
 
 [tool.uv.sources]
-kev = { git = "https://github.com/jaredpalmer/kev" }
+kev = { git = "https://github.com/jaredpalmer/kev", rev = "d65de5ccbbee0e19db341bc7b1dcf2b8aca55784" }
 labkit = { path = "../../labkit", editable = true }
 
 [dependency-groups]

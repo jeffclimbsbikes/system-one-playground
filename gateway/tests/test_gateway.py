@@ -1,3 +1,5 @@
+import json
+import os
 import signal
 import time
 from pathlib import Path
@@ -258,13 +260,70 @@ def test_engine_without_weights_cannot_start(lab, monkeypatch):
 
     monkeypatch.setattr(supervisor, "missing_weights", lambda repos: ["org/model"])
     r = lab.post("/api/engines/fast/start")
-    assert r.status_code == 409 and "make weights-all" in r.json()["error"]
+    assert r.status_code == 409 and "make weights WEIGHTS=fast" in r.json()["error"]
 
 
-def test_missing_weights_are_reported(tmp_path, monkeypatch):
+def helper_pid(engine_pid):
+    return wait_for(lambda: next((c.pid for c in psutil.Process(engine_pid).children()), None))
+
+
+def gone(pid):
+    return lambda: not psutil.pid_exists(pid) or psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+
+
+def test_helper_processes_are_measured_and_stopped_with_the_engine(lab):
+    run = start_ready(lab, "helper")["run"]
+    helper = helper_pid(run["pid"])
+    wait_for(lambda: (lab.get("/api/engines/helper").json()["run"]["footprint"] or 0) > 80_000_000)
+    lab.post("/api/engines/helper/stop")
+    wait_for(gone(helper), timeout=5)
+
+
+def test_helper_processes_do_not_outlive_a_crashed_engine(lab):
+    run = start_ready(lab, "helper")["run"]
+    helper = helper_pid(run["pid"])
+    os.kill(run["pid"], signal.SIGKILL)
+    wait_for(lambda: lab.get("/api/engines/helper").json()["run"]["status"] == "exited")
+    wait_for(gone(helper), timeout=5)
+
+
+def test_weights_are_checked_at_the_pinned_revision(tmp_path, monkeypatch):
     from gateway import config
 
     monkeypatch.setattr(config, "HF_CACHE", tmp_path)
     assert config.missing_weights(("org/a", "org/a:sub", "org/b")) == ["org/a", "org/b"]
-    (tmp_path / "models--org--a" / "snapshots" / "abc").mkdir(parents=True)
+    snapshot = tmp_path / "models--org--a" / "snapshots" / "abcdef0123"
+    (snapshot / "sub").mkdir(parents=True)
+    (snapshot / "top.bin").write_bytes(b"x" * 10)
+    (snapshot / "sub" / "part.bin").write_bytes(b"x" * 5)
     assert config.missing_weights(("org/a:sub", "org/b")) == ["org/b"]
+    assert config.missing_weights(("org/a@abcdef0123:sub", "org/a@fedcba9876")) == ["org/a@fedcba9"]
+    assert config.weights_on_disk(("org/a@abcdef0123:sub",)) == 5
+    assert config.weights_on_disk(("org/a@abcdef0123:.",)) == 10
+    assert config.weights_on_disk(("org/a@fedcba9876",)) is None
+
+
+def test_ollama_weights_are_read_from_its_store(tmp_path, monkeypatch):
+    from gateway import config
+
+    monkeypatch.setattr(config, "OLLAMA_MODELS", tmp_path)
+    assert config.missing_weights(("ollama://tiny:1b",)) == ["ollama tiny:1b"]
+    manifest = tmp_path / "manifests" / "registry.ollama.ai" / "library" / "tiny" / "1b"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"layers": [{"digest": "sha256:aa"}]}))
+    (tmp_path / "blobs").mkdir()
+    (tmp_path / "blobs" / "sha256-aa").write_bytes(b"x" * 7)
+    assert config.missing_weights(("ollama://tiny:1b",)) == []
+    assert config.weights_on_disk(("ollama://tiny:1b",)) == 7
+
+
+def test_registry_pins_the_weights_it_loads():
+    from gateway.config import load_registry
+
+    registry = Path(__file__).resolve().parents[2] / "engines.toml"
+    for spec in load_registry(registry).values():
+        for weight in spec.weights:
+            pinned = "@" in weight or weight.startswith("ollama://")
+            assert pinned, f"{spec.id}: pin {weight} to a revision"
+        if "@" in spec.model:
+            assert any(spec.model.partition("@")[2] in w for w in spec.weights), f"{spec.id}: model and weights disagree"

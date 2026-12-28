@@ -14,7 +14,7 @@ os.environ["LAB_ROOT"] = str(ROOT)
 
 MOCKS = {
     "fast": "lexical", "slow": "slow:60", "failload": "fail-load", "exitload": "exit-load",
-    "probe": "probe-network", "slowload": "slow:1",
+    "probe": "probe-network", "slowload": "slow:1", "helper": "helper",
 }
 toml = []
 for engine_id, model in MOCKS.items():

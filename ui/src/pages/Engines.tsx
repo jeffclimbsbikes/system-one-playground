@@ -212,7 +212,7 @@ function EngineCard({ engine: e }: { engine: Engine }) {
           <div className="callout warn">
             <span className="icon">↓</span>
             <div>
-              Weights not downloaded yet. Run <code>make weights-all</code>
+              Weights not downloaded yet. Run <code>make weights WEIGHTS={e.id}</code>
               <div className="small muted">Missing: {e.missing_weights.join(", ")}</div>
             </div>
           </div>

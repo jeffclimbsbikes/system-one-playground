@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import tomllib
 from dataclasses import dataclass, field
@@ -16,6 +17,7 @@ PRESETS_DIR = ROOT / "presets"
 UI_DIST = ROOT / "ui" / "dist"
 HOME_CACHE = Path.home() / ".cache"
 HF_CACHE = Path(os.environ.get("HF_HUB_CACHE", Path.home() / ".cache" / "huggingface" / "hub"))
+OLLAMA_MODELS = Path(os.environ.get("OLLAMA_MODELS") or Path.home() / ".ollama" / "models")
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,7 @@ class EngineSpec:
     weights: tuple[str, ...]
     note: str
     remote: bool = False
+    quickstart: bool = False
     secrets: tuple[str, ...] = field(default_factory=tuple)
 
     @property
@@ -47,6 +50,8 @@ class EngineSpec:
         """Rough bytes the weights need resident: fp32 on CPU and for encoders, 16-bit on the GPU."""
         if self.remote or not self.params:
             return 150_000_000
+        if any(isinstance(parse_weight(w), OllamaWeight) for w in self.weights):
+            return int((weights_on_disk(self.weights) or self.params) * 1.15) + 400_000_000
         encoder = self.architecture.startswith("encoder")
         bytes_per_param = 4 if device == "cpu" or encoder else 2
         return int(self.params * bytes_per_param * 1.15) + 400_000_000
@@ -63,6 +68,7 @@ def load_registry(path: Path | None = None) -> dict[str, EngineSpec]:
             model=e["model"], devices=tuple(e["devices"]), params=int(e["params"]),
             architecture=e["architecture"], license=e["license"], source=e["source"],
             weights=tuple(e.get("weights", [])), note=e.get("note", ""), remote=bool(e.get("remote", False)),
+            quickstart=bool(e.get("quickstart", False)),
             secrets=tuple(e.get("secrets", [])),
         )
         if spec.id in specs:
@@ -87,35 +93,81 @@ def load_dotenv(path: Path | None = None) -> dict[str, str]:
     return {**values, **{k: v for k, v in os.environ.items() if k in values}}
 
 
-def missing_weights(repos: tuple[str, ...]) -> list[str]:
-    """Repos (from "repo" or "repo:sub" entries) with no downloaded snapshot."""
-    out = []
-    for spec in repos:
-        repo = spec.partition(":")[0]
-        snaps = HF_CACHE / f"models--{repo.replace('/', '--')}" / "snapshots"
-        if not (snaps.exists() and any(snaps.iterdir())) and repo not in out:
-            out.append(repo)
-    return out
+@dataclass(frozen=True)
+class HubWeight:
+    """Hugging Face weights: "org/repo", "org/repo@revision", either with ":subfolder" (":." = top-level files only)."""
+
+    repo: str
+    revision: str | None
+    subfolder: str
+
+    @property
+    def name(self) -> str:
+        return self.repo + (f"@{self.revision[:7]}" if self.revision else "")
+
+    @property
+    def snapshots(self) -> list[Path]:
+        root = HF_CACHE / f"models--{self.repo.replace('/', '--')}" / "snapshots"
+        if self.revision:
+            return [root / self.revision] if (root / self.revision).is_dir() else []
+        return [p for p in root.iterdir() if p.is_dir()] if root.is_dir() else []
+
+    def files(self) -> list[Path]:
+        out = []
+        for snap in self.snapshots:
+            for f in snap.rglob("*"):
+                rel = f.relative_to(snap).parts
+                if self.subfolder == "." and len(rel) > 1 or self.subfolder not in ("", ".") and rel[0] != self.subfolder:
+                    continue
+                if f.is_file():
+                    out.append(f)
+        return out
+
+    @property
+    def present(self) -> bool:
+        return bool(self.snapshots)
 
 
-def weights_on_disk(repos: tuple[str, ...]) -> int | None:
-    """Bytes of the downloaded snapshots, following the hub's symlinks to shared blobs.
+@dataclass(frozen=True)
+class OllamaWeight:
+    """A model in Ollama's store: "ollama://name:tag"."""
 
-    An entry may name part of a repo: "repo:sub" counts only that subfolder, "repo:." only top-level files.
-    """
-    total, seen = 0, set()
-    for spec in repos:
-        repo, _, sub = spec.partition(":")
-        snaps = HF_CACHE / f"models--{repo.replace('/', '--')}" / "snapshots"
-        if not snaps.exists():
-            return None
-        for f in snaps.rglob("*"):
-            rel = f.relative_to(snaps).parts[1:]
-            if sub == "." and len(rel) > 1 or sub not in ("", ".") and (not rel or rel[0] != sub):
-                continue
-            if f.is_file():
-                real = f.resolve()
-                if real not in seen:
-                    seen.add(real)
-                    total += real.stat().st_size
-    return total
+    model: str
+
+    @property
+    def name(self) -> str:
+        return f"ollama {self.model}"
+
+    @property
+    def manifest(self) -> Path:
+        name, _, tag = self.model.partition(":")
+        return OLLAMA_MODELS / "manifests" / "registry.ollama.ai" / "library" / name / (tag or "latest")
+
+    def files(self) -> list[Path]:
+        layers = json.loads(self.manifest.read_text())["layers"]
+        return [OLLAMA_MODELS / "blobs" / layer["digest"].replace(":", "-") for layer in layers]
+
+    @property
+    def present(self) -> bool:
+        return self.manifest.is_file()
+
+
+def parse_weight(spec: str) -> HubWeight | OllamaWeight:
+    if spec.startswith("ollama://"):
+        return OllamaWeight(spec.removeprefix("ollama://"))
+    path, _, subfolder = spec.partition(":")
+    repo, _, revision = path.partition("@")
+    return HubWeight(repo, revision or None, subfolder)
+
+
+def missing_weights(specs: tuple[str, ...]) -> list[str]:
+    """Names of the weights that haven't been downloaded, at the pinned revision where there is one."""
+    return list(dict.fromkeys(w.name for w in map(parse_weight, specs) if not w.present))
+
+
+def weights_on_disk(specs: tuple[str, ...]) -> int | None:
+    """Bytes of the downloaded weights, counting a blob shared by several entries once; None if any are missing."""
+    weights = [parse_weight(s) for s in specs]
+    if not all(w.present for w in weights):
+        return None
+    return sum(f.stat().st_size for f in {f.resolve() for w in weights for f in w.files()} if f.is_file())

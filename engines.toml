@@ -1,19 +1,24 @@
 # Every engine the lab can run. `project` is the directory whose .venv runs the engine.
 # Local engines run offline in a macOS sandbox with outbound network denied; `remote` engines
 # are the exception and receive only the env vars listed in `secrets`.
+#
+# `weights` is what gets downloaded: "org/repo@revision" from Hugging Face (add ":subfolder" to
+# count only that part on disk; ":." means top-level files) or "ollama://name:tag". Pin the revision:
+# authors replace weights in place. `quickstart` engines are fetched by `make quickstart`.
 
 [[engine]]
 id = "laya-en"
 label = "Laya · English"
 project = "engines/laya"
 loader = "engine_laya:load"
-model = "english"
+model = "english@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5"
 devices = ["mps", "cpu"]
 params = 421_000_000
 architecture = "encoder (ModernBERT-large) + decision head"
 license = "Apache-2.0"
 source = "https://huggingface.co/convaiinnovations/laya"
-weights = ["convaiinnovations/laya:."]
+weights = ["convaiinnovations/laya@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5:."]
+quickstart = true
 note = "512-token context; ships overconfident; truncates long state (the lab flags it)."
 
 [[engine]]
@@ -21,13 +26,14 @@ id = "laya-multi"
 label = "Laya · Multilingual"
 project = "engines/laya"
 loader = "engine_laya:load"
-model = "multilingual"
+model = "multilingual@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5"
 devices = ["mps", "cpu"]
 params = 322_000_000
 architecture = "encoder (mmBERT-base) + decision head"
 license = "Apache-2.0"
 source = "https://huggingface.co/convaiinnovations/laya"
-weights = ["convaiinnovations/laya:multilingual"]
+weights = ["convaiinnovations/laya@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5:multilingual"]
+quickstart = true
 note = "100+ languages, 1,024-token context."
 
 [[engine]]
@@ -35,13 +41,14 @@ id = "laya-typed"
 label = "Laya · Typed-decisions"
 project = "engines/laya"
 loader = "engine_laya:load"
-model = "typed-decisions"
+model = "typed-decisions@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5"
 devices = ["mps", "cpu"]
 params = 421_000_000
 architecture = "encoder (ModernBERT-large) + decision head"
 license = "Apache-2.0"
 source = "https://huggingface.co/convaiinnovations/laya"
-weights = ["convaiinnovations/laya:typed-decisions"]
+weights = ["convaiinnovations/laya@ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5:typed-decisions"]
+quickstart = true
 note = "Fine-tuned on the typed-decisions benchmark's own train split."
 
 [[engine]]
@@ -49,13 +56,14 @@ id = "decider-0.8b"
 label = "Decider 0.8B"
 project = "engines/decider"
 loader = "engine_decider:load"
-model = "Mapika/decider-0.8b"
+model = "Mapika/decider-0.8b@a0a01d6f8135298f400a8c856b355793012ae971"
 devices = ["mps", "cpu"]
 params = 752_000_000
 architecture = "Qwen3.5-0.8B, full fine-tune, option-letter readout"
 license = "Apache-2.0"
 source = "https://github.com/Mapika/decider"
-weights = ["Mapika/decider-0.8b"]
+weights = ["Mapika/decider-0.8b@a0a01d6f8135298f400a8c856b355793012ae971"]
+quickstart = true
 note = "CPU is impractical (~9 s/request): Qwen3.5's recurrent layers have no fast CPU kernels."
 
 [[engine]]
@@ -63,41 +71,42 @@ id = "decider-2b"
 label = "Decider 2B"
 project = "engines/decider"
 loader = "engine_decider:load"
-model = "Mapika/decider-2b"
+model = "Mapika/decider-2b@7614a6c7ea5a047aa7d7bcfb1a0015469381c3e3"
 devices = ["mps", "cpu"]
 params = 1_880_000_000
 architecture = "Qwen3.5-2B, full fine-tune, option-letter readout"
 license = "Apache-2.0"
 source = "https://github.com/Mapika/decider"
-weights = ["Mapika/decider-2b"]
-note = "Decision Index 29.0."
+weights = ["Mapika/decider-2b@7614a6c7ea5a047aa7d7bcfb1a0015469381c3e3"]
+note = "Decision Index 23.6. Yes/no answers land near 0 or 1: these weights ship a noul temperature of 0.05."
 
 [[engine]]
 id = "decider-4b"
 label = "Decider 4B"
 project = "engines/decider"
 loader = "engine_decider:load"
-model = "Mapika/decider-4b"
+model = "Mapika/decider-4b@585473dec4fa93f0325c2bf02dda7273b61f44c1"
 devices = ["mps", "cpu"]
 params = 4_210_000_000
 architecture = "Qwen3.5-4B, full fine-tune, option-letter readout"
 license = "Apache-2.0"
 source = "https://github.com/Mapika/decider"
-weights = ["Mapika/decider-4b"]
-note = "Decision Index 40.7: the best open model under 10B on that board."
+weights = ["Mapika/decider-4b@585473dec4fa93f0325c2bf02dda7273b61f44c1"]
+note = "Decision Index 36.3. Yes/no answers land near 0 or 1: these weights ship a noul temperature of 0.05."
 
 [[engine]]
 id = "kev-0.8b"
 label = "Kev 0.8B"
 project = "engines/kev"
 loader = "engine_kev:load"
-model = "jaredpalmer/kev-0.8b"
+model = "jaredpalmer/kev-0.8b@bf75a6a8848ea6960ff2ed108d9ed44c2941174f"
 devices = ["mlx", "mps", "cpu"]
 params = 873_000_000
 architecture = "Qwen3.5-0.8B-Base + LoRA + pointer head"
 license = "Apache-2.0"
 source = "https://github.com/jaredpalmer/kev"
-weights = ["jaredpalmer/kev-0.8b", "Qwen/Qwen3.5-0.8B-Base"]
+weights = ["jaredpalmer/kev-0.8b@bf75a6a8848ea6960ff2ed108d9ed44c2941174f", "Qwen/Qwen3.5-0.8B-Base@dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"]
+quickstart = true
 note = "Runs on MLX on Apple Silicon."
 
 [[engine]]
@@ -105,27 +114,70 @@ id = "kev-4b"
 label = "Kev 4B"
 project = "engines/kev"
 loader = "engine_kev:load"
-model = "jaredpalmer/kev-4b"
+model = "jaredpalmer/kev-4b@6cfce5c2fa4b4bd64026336ab649c5ca78857d52"
 devices = ["mlx", "mps", "cpu"]
 params = 4_660_000_000
 architecture = "Qwen3.5-4B-Base + LoRA + pointer head"
 license = "Apache-2.0"
 source = "https://github.com/jaredpalmer/kev"
-weights = ["jaredpalmer/kev-4b", "Qwen/Qwen3.5-4B-Base"]
-note = "Decision Index 34.6."
+weights = ["jaredpalmer/kev-4b@6cfce5c2fa4b4bd64026336ab649c5ca78857d52", "Qwen/Qwen3.5-4B-Base@1001bb4d826a52d1f399e183466143f4da7b741b"]
+note = "Decision Index 34.9."
+
+[[engine]]
+id = "d3.1-nano"
+label = "D3.1 Nano 2B"
+project = "engines/ollama"
+loader = "engine_ollama:load"
+model = "d3.1-nano:2b"
+devices = ["gpu"]
+params = 2_213_000_000
+architecture = "Qwen3.5-2B, full fine-tune, run by Ollama"
+license = "Apache-2.0"
+source = "https://ollama.com/library/d3.1-nano"
+weights = ["ollama://d3.1-nano:2b"]
+quickstart = true
+note = "Decision Index 43.1, above Decider 4B and Kev 4B at half their size. Needs Ollama."
+
+[[engine]]
+id = "pplx-flash"
+label = "Perplexity Decider Flash 4B"
+project = "engines/ollama"
+loader = "engine_ollama:load"
+model = "pplx-decider-flash:4b"
+devices = ["gpu"]
+params = 4_539_000_000
+architecture = "Qwen3.5-4B, full fine-tune, run by Ollama"
+license = "Apache-2.0"
+source = "https://ollama.com/library/pplx-decider-flash"
+weights = ["ollama://pplx-decider-flash:4b"]
+note = "Decision Index 55.1 (v1.3). Needs Ollama."
+
+[[engine]]
+id = "nemotron-8b"
+label = "Nemotron 3.5 Decision 8B"
+project = "engines/ollama"
+loader = "engine_ollama:load"
+model = "nemotron-3.5-decision:8b"
+devices = ["gpu"]
+params = 8_490_000_000
+architecture = "Nemotron 3.5 8B (from Ministral 3 8B), decision-trained, run by Ollama"
+license = "OpenMDW-1.1"
+source = "https://ollama.com/library/nemotron-3.5-decision"
+weights = ["ollama://nemotron-3.5-decision:8b"]
+note = "Decision Index 56.5, but overconfident (ECE 0.099). Needs Ollama."
 
 [[engine]]
 id = "qwen-4b-plain"
 label = "Qwen3.5 4B · plain LLM"
 project = "engines/decider"
 loader = "engine_decider:load"
-model = "Qwen/Qwen3.5-4B"
+model = "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
 devices = ["mps", "cpu"]
 params = 4_210_000_000
 architecture = "stock instruct LLM, no decision training (read through Decider's chat layout)"
 license = "Apache-2.0"
 source = "https://huggingface.co/Qwen/Qwen3.5-4B"
-weights = ["Qwen/Qwen3.5-4B"]
+weights = ["Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"]
 note = "Baseline: what decision training adds over reading a plain LLM's option logits."
 
 [[engine]]
@@ -144,10 +196,10 @@ note = "Floor to beat: a model that loses to this is not reading the text."
 
 [[engine]]
 id = "jev"
-label = "Jev 1.13 · TypeSafe"
+label = "Jev 1.16 · TypeSafe"
 project = "engines/jev"
 loader = "engine_jev:load"
-model = "jev-1.13.0"
+model = "jev-1.16.0"
 devices = ["remote"]
 params = 0
 architecture = "undisclosed (hosted)"
@@ -166,7 +218,7 @@ loader = "engine_openai:load"
 model = "gpt-6-luna"
 devices = ["remote"]
 params = 0
-architecture = "hosted decision model (OpenAI Decisions API beta)"
+architecture = "hosted decision model (OpenAI Decisions API)"
 license = "proprietary"
 source = "https://developers.openai.com/api/docs/guides/decisions"
 weights = []

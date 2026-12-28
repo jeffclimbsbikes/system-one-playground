@@ -22,6 +22,9 @@
   --critical-text: #b42323;
   --series-1: #2a78d6;
   --series-1-deep: #184f95;
+  --series-2-deep: #9a3a12;
+  --series-3-deep: #0b6b49;
+  --series-7-deep: #a08fe0;
   --series-2: #eb6834;
   --series-3: #1baf7a;
   --series-4: #eda100;
@@ -64,6 +67,9 @@
     --critical-text: #f07b72;
     --series-1: #3987e5;
     --series-1-deep: #86b6ef;
+    --series-2-deep: #f2a583;
+    --series-3-deep: #7fd6b4;
+    --series-7-deep: #5b4bc4;
     --series-2: #d95926;
     --series-3: #199e70;
     --series-4: #c98500;
