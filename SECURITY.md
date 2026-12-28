@@ -5,7 +5,8 @@ network you don't trust.
 
 What the project does to contain model code:
 - Local engines run under `sandbox-exec` with outbound network denied and file writes limited to the engine's project, the Hugging Face cache and `.run/`.
-- They run with a minimal environment that carries no secrets. Only the Jev proxy receives `TYPESAFE_API_KEY`.
+- Ollama engines start a private `ollama serve` inside that sandbox, so it can't use your Ollama account or change your model store.
+- They run with a minimal environment that carries no secrets. Each hosted engine's proxy receives only its own key (`TYPESAFE_API_KEY` or `OPENAI_API_KEY`).
 
 If you find a way around the sandbox, a leaked secret, or anything else security-relevant, please report it privately
 with [GitHub's private vulnerability reporting](https://docs.github.com/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability)

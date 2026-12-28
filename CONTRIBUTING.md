@@ -6,17 +6,17 @@ Macs**, and bug reports with a way to reproduce them.
 ## Set up
 
 ```bash
-git clone https://github.com/goodboybeau/system-one-playground
+git clone https://github.com/jeffclimbsbikes/system-one-playground
 cd system-one-playground
 make doctor && make setup
-make weights        # optional: small models, ~6 GB
+make weights        # optional: quickstart models, ~8 GB
 make dev            # gateway on :8080, UI with hot reload on :5173
 ```
 
 ## Before you open a pull request
 
 ```bash
-make test           # contract, gateway, Jev proxy, UI unit tests, typecheck, Playwright
+make test           # contract, gateway, hosted and Ollama adapters, UI unit tests, typecheck, Playwright
 make test-engines   # only if you touched an engine adapter (needs its weights)
 make verify         # only if you touched an engine: runs the conformance suite inside the sandbox
 ```

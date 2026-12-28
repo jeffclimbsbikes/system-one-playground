@@ -2,8 +2,9 @@
 
 The optional **GPT-6 Luna · OpenAI Decisions** engine sends text to OpenAI's
 dedicated `POST https://api.openai.com/v1/decisions` endpoint. This is **not**
-Responses, Chat Completions, or an agent session. As documented October 8, 2026,
-Decisions is a public beta and supports `gpt-6-luna` only.
+Responses, Chat Completions, or an agent session. Decisions left beta on
+October 22, 2026 and supports `gpt-6-luna` only (checked December 27, 2026). Input costs
+$0.10 per million tokens; output is free.
 [Official guide](https://developers.openai.com/api/docs/guides/decisions).
 
 ## Setup
