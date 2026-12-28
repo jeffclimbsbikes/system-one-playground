@@ -14,6 +14,7 @@ Fixed:
 - Every project now really uses the Python the repo asks for (3.13). The old `.python-version` never reached the subprojects, so a new Mac could pick any newer Python.
 - Memory and CPU cover an engine's helper processes, and count weights that llama.cpp maps from disk.
 - Stopping or crashing an engine also stops anything it started.
+- An engine whose weights are still downloading no longer shows as installed, and its size on disk updates without a restart.
 - `HF_HUB_CACHE` now reaches the engines, not only the gateway.
 
 Changed:

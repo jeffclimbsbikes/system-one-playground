@@ -93,6 +93,9 @@ def load_dotenv(path: Path | None = None) -> dict[str, str]:
     return {**values, **{k: v for k, v in os.environ.items() if k in values}}
 
 
+WEIGHT_SUFFIXES = {".safetensors", ".pt", ".pth", ".bin", ".npz"}
+
+
 @dataclass(frozen=True)
 class HubWeight:
     """Hugging Face weights: "org/repo", "org/repo@revision", either with ":subfolder" (":." = top-level files only)."""
@@ -125,7 +128,8 @@ class HubWeight:
 
     @property
     def present(self) -> bool:
-        return bool(self.snapshots)
+        """Weights arrive last, so a snapshot without any is still downloading."""
+        return any(f.suffix in WEIGHT_SUFFIXES for f in self.files())
 
 
 @dataclass(frozen=True)

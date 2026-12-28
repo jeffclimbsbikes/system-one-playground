@@ -46,8 +46,8 @@ export function EnginesPage() {
           <h1>Engines</h1>
           <p>
             Each local engine is its own process in a macOS sandbox: no outbound network, offline weights, no secrets in its
-            environment, and file writes limited to its project and caches. Memory is the process's physical footprint, which on
-            Apple Silicon includes GPU buffers that RSS misses.
+            environment, and file writes limited to its project and caches. Memory covers the engine and its
+            helper processes, including the GPU buffers and mapped weights that a single macOS counter misses.
           </p>
         </div>
         {system && (

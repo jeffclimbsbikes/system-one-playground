@@ -131,15 +131,15 @@ Background is in [docs/landscape.md](docs/landscape.md).
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/truncation.png" alt="Laya silently truncates a long contract; the playground flags it"><br><sub><b>The truncation trap.</b> Laya only reads the first 475 of 853 tokens and answers wrong; the playground flags it. Decider and Kev read everything.</sub></td>
+<td width="50%"><img src="docs/assets/truncation.png" alt="Laya silently truncates a long contract; the playground flags it"><br><sub><b>The truncation trap.</b> Laya only reads the first 475 of 853 tokens and answers wrong; the playground flags it. Kev and D3.1 Nano read everything.</sub></td>
 <td width="50%"><img src="docs/assets/engines.png" alt="Live memory, CPU and GPU per engine"><br><sub><b>Engines.</b> Live footprint and CPU per process, GPU for the machine, and cold-start breakdowns.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/assets/charts.png" alt="Accuracy and calibration charts"><br><sub><b>Accuracy and calibration</b> on Banking77's 77 intents. Pick an engine to read its reliability curve.</sub></td>
-<td><img src="docs/assets/loadtest.png" alt="Load test results"><br><sub><b>Load test.</b> Kev 0.8B saturates at ~19 req/s; beyond that, concurrency is just queueing.</sub></td>
+<td><img src="docs/assets/charts.png" alt="Accuracy and calibration charts"><br><sub><b>Accuracy and calibration</b> (September 2026) on Banking77's 77 intents. Pick an engine to read its reliability curve.</sub></td>
+<td><img src="docs/assets/loadtest.png" alt="Load test results"><br><sub><b>Load test</b> (September 2026). Kev 0.8B saturates at ~19 req/s; beyond that, concurrency is just queueing.</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/assets/overview.png" alt="Every engine on every dataset"><br><sub><b>Leaderboard across runs.</b> Every engine on every dataset, benchmarked one engine at a time.</sub></td>
+<td colspan="2"><img src="docs/assets/overview.png" alt="Every engine on every dataset"><br><sub><b>Leaderboard across runs</b> (September 2026). Every engine on every dataset, benchmarked one engine at a time.</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/assets/dark.png" alt="Dark mode"><br><sub>Dark mode follows your system.</sub></td>

@@ -294,6 +294,9 @@ def test_weights_are_checked_at_the_pinned_revision(tmp_path, monkeypatch):
     assert config.missing_weights(("org/a", "org/a:sub", "org/b")) == ["org/a", "org/b"]
     snapshot = tmp_path / "models--org--a" / "snapshots" / "abcdef0123"
     (snapshot / "sub").mkdir(parents=True)
+    (snapshot / "config.json").write_text("{}")
+    assert config.missing_weights(("org/a@abcdef0123",)) == ["org/a@abcdef0"], "still downloading"
+    (snapshot / "config.json").unlink()
     (snapshot / "top.bin").write_bytes(b"x" * 10)
     (snapshot / "sub" / "part.bin").write_bytes(b"x" * 5)
     assert config.missing_weights(("org/a:sub", "org/b")) == ["org/b"]

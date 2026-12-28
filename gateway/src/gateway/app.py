@@ -7,7 +7,7 @@ import os
 import platform
 import subprocess
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Any, Literal
 
 import psutil
@@ -26,6 +26,7 @@ from .store import Store
 from .supervisor import EngineError, Supervisor, log_tail
 
 MAX_REPEAT = 50
+MEASURE_WEIGHTS_EVERY = 10.0
 
 
 class StartBody(BaseModel):
@@ -121,10 +122,17 @@ def create_app(sandbox: bool = True, specs: dict[str, EngineSpec] | None = None,
             for s in specs.values():
                 weights[s.id] = weights_on_disk(s.weights) if s.weights else 0
 
-        asyncio.get_running_loop().run_in_executor(None, measure)
+        async def keep_measuring() -> None:
+            while True:
+                with suppress(OSError):
+                    await asyncio.to_thread(measure)
+                await asyncio.sleep(MEASURE_WEIGHTS_EVERY)
+
+        measuring = asyncio.create_task(keep_measuring())
         try:
             yield
         finally:
+            measuring.cancel()
             for j in list(jobs.jobs.values()):
                 if j.task and not j.task.done():
                     j.task.cancel()
