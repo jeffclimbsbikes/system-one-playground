@@ -280,7 +280,7 @@ class Supervisor:
             await asyncio.sleep(0.2)
 
     def _mark_exited(self, run: EngineRun) -> None:
-        if run.status in ("stopping", "stopped"):
+        if run.status in ("stopping", "stopped", "exited"):
             return
         code = run.proc.returncode
         _signal_group(run, signal.SIGKILL)

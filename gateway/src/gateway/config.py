@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tomllib
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -94,6 +96,7 @@ def load_dotenv(path: Path | None = None) -> dict[str, str]:
 
 
 WEIGHT_SUFFIXES = {".safetensors", ".pt", ".pth", ".bin", ".npz"}
+SHARD = re.compile(r"-\d+-of-(\d+)\.")
 
 
 @dataclass(frozen=True)
@@ -128,8 +131,10 @@ class HubWeight:
 
     @property
     def present(self) -> bool:
-        """Weights arrive last, so a snapshot without any is still downloading."""
-        return any(f.suffix in WEIGHT_SUFFIXES for f in self.files())
+        """Weights arrive last, so a snapshot without all its shards is still downloading."""
+        weights = [f for f in self.files() if f.suffix in WEIGHT_SUFFIXES]
+        shards = Counter((f.parent, m[1]) for f in weights if (m := SHARD.search(f.name)))
+        return bool(weights) and all(found == int(total) for (_, total), found in shards.items())
 
 
 @dataclass(frozen=True)

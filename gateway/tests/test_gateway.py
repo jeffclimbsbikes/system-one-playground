@@ -306,6 +306,32 @@ def test_weights_are_checked_at_the_pinned_revision(tmp_path, monkeypatch):
     assert config.weights_on_disk(("org/a@fedcba9876",)) is None
 
 
+def test_a_sharded_model_needs_every_shard(tmp_path, monkeypatch):
+    from gateway import config
+
+    monkeypatch.setattr(config, "HF_CACHE", tmp_path)
+    snapshot = tmp_path / "models--org--a" / "snapshots" / "abcdef0123"
+    snapshot.mkdir(parents=True)
+    (snapshot / "model.safetensors-00001-of-00002.safetensors").write_bytes(b"x")
+    assert config.missing_weights(("org/a",)) == ["org/a"]
+    (snapshot / "model.safetensors-00002-of-00002.safetensors").write_bytes(b"x")
+    assert config.missing_weights(("org/a",)) == []
+
+
+def test_a_crashed_engine_is_signalled_once(monkeypatch):
+    from types import SimpleNamespace
+
+    from gateway import supervisor
+
+    sent = []
+    monkeypatch.setattr(supervisor, "_signal_group", lambda run, sig: sent.append(sig))
+    monkeypatch.setattr(supervisor, "log_tail", lambda path: "")
+    run = SimpleNamespace(status="ready", proc=SimpleNamespace(returncode=1), log_path=None, error=None)
+    for _ in range(3):
+        supervisor.Supervisor._mark_exited(None, run)
+    assert run.status == "exited" and sent == [signal.SIGKILL]
+
+
 def test_ollama_weights_are_read_from_its_store(tmp_path, monkeypatch):
     from gateway import config
 
