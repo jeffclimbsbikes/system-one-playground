@@ -1,4 +1,4 @@
-"""Needs the Kev 0.8B adapter, its Qwen3.5 base, and Apple Silicon (MLX)."""
+"""Needs the Kev 0.8B adapter at SHA, its Qwen3.5 base at BASE_SHA, and Apple Silicon (MLX)."""
 
 import platform
 
@@ -6,17 +6,21 @@ import pytest
 
 import engine_kev
 
+SHA = "bf75a6a8848ea6960ff2ed108d9ed44c2941174f"
+BASE_SHA = "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"
 pytestmark = pytest.mark.skipif(platform.machine() != "arm64", reason="needs Apple Silicon")
 
 
 @pytest.fixture(scope="module")
 def predictor():
-    return engine_kev.load("jaredpalmer/kev-0.8b", "mlx", None)
+    return engine_kev.load(f"jaredpalmer/kev-0.8b@{SHA}", "mlx", None)
 
 
 def test_info(predictor):
     i = predictor.info()
-    assert i["backend"] == "mlx" and i["base_model"] == "Qwen/Qwen3.5-0.8B-Base"
+    assert i["backend"] == "mlx"
+    assert (i["repo"], i["revision"]) == ("jaredpalmer/kev-0.8b", SHA)
+    assert (i["base_model"], i["base_revision"]) == ("Qwen/Qwen3.5-0.8B-Base", BASE_SHA)
 
 
 def test_predict_shape(predictor):

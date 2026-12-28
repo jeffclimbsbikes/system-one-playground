@@ -13,10 +13,12 @@ echo "Checking your machine…"
 if command -v uv >/dev/null; then ok "uv $(uv --version | awk '{print $2}')"; else fail "uv is missing: curl -LsSf https://astral.sh/uv/install.sh | sh"; fi
 if command -v node >/dev/null; then
   major=$(node -p 'process.versions.node.split(".")[0]')
-  [ "$major" -ge 20 ] && ok "Node $(node --version)" || fail "Node 20+ is required (found $(node --version))"
+  [ "$major" -ge 22 ] && ok "Node $(node --version)" || fail "Node 22+ is required (found $(node --version))"
 else
-  fail "Node 20+ is missing: https://nodejs.org or brew install node"
+  fail "Node 22+ is missing: https://nodejs.org or brew install node"
 fi
+if command -v ollama >/dev/null; then ok "Ollama $(ollama --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | tail -1)"
+else warn "Ollama is missing, so its engines (D3.1 Nano, Perplexity, Nemotron) won't run: brew install ollama"; fi
 command -v sandbox-exec >/dev/null && ok "sandbox-exec available" || warn "sandbox-exec missing; run the lab with --no-sandbox"
 
 mem_gb=$(( $(sysctl -n hw.memsize) / 1073741824 ))
@@ -25,8 +27,8 @@ elif [ "$mem_gb" -ge 16 ]; then warn "${mem_gb} GB memory: small engines are fin
 else warn "${mem_gb} GB memory: stick to Laya and the 0.8B models"; fi
 
 free_gb=$(df -g "$HOME" | awk 'NR==2 {print $4}')
-if [ "$free_gb" -ge 45 ]; then ok "${free_gb} GB free disk (all weights need ~37 GB)"
-elif [ "$free_gb" -ge 8 ]; then warn "${free_gb} GB free disk: enough for the small engines (~6 GB), not all (~37 GB)"
-else fail "${free_gb} GB free disk: the small engines alone need ~6 GB"; fi
+if [ "$free_gb" -ge 65 ]; then ok "${free_gb} GB free disk (all weights need ~54 GB)"
+elif [ "$free_gb" -ge 12 ]; then warn "${free_gb} GB free disk: enough for the quickstart models (~8 GB), not all (~54 GB)"
+else fail "${free_gb} GB free disk: the quickstart models alone need ~8 GB"; fi
 
 [ "$FAILED" = 0 ] && echo "Ready." || { echo "Fix the ✗ items above, then run this again."; exit 1; }

@@ -13,15 +13,19 @@ flowchart LR
   G -- "POST /v1/systemone" --> L
   G --> D
   G --> K
+  G --> N
   G --> P
+  G --> O
 
   subgraph SB["macOS sandbox: no network, restricted writes, offline weights, no secrets"]
     L["engines/laya<br/>own .venv"]
     D["engines/decider<br/>own .venv"]
     K["engines/kev<br/>own .venv · MLX"]
+    N["engines/ollama<br/>private ollama serve"]
   end
 
   P["engines/jev<br/>proxy"] -- HTTPS --> T[(api.typesafe.ai)]
+  O["engines/openai<br/>proxy"] -- "HTTPS /v1/decisions" --> A[(api.openai.com)]
 ```
 
 ## One boundary
@@ -51,8 +55,8 @@ for every engine inside the sandbox.
 ## Isolation
 
 Docker on macOS can't reach the Apple GPU, and a VM big enough for a 4B model doesn't fit next to a normal
-desktop. So each engine runs natively in its own uv virtualenv (dependency stacks never mix: Kev pins an older torch
-than Laya), wrapped in `sandbox-exec` with a generated profile:
+desktop. So each engine runs natively in its own uv virtualenv (dependency stacks never mix: Kev caps torch below
+what Laya and Decider use), wrapped in `sandbox-exec` with a generated profile:
 
 ```scheme
 (allow default)
@@ -64,8 +68,9 @@ than Laya), wrapped in `sandbox-exec` with a generated profile:
 
 On top of the sandbox:
 - The environment is rebuilt from scratch: `PATH`, `HOME`, `HF_HUB_OFFLINE=1`, and nothing else from your shell.
-- Remote engines (Jev) skip the sandbox and receive only the variables their registry entry names in `secrets`.
-- Engines watch their parent and exit if the gateway disappears, even on `SIGKILL`.
+- Remote engines (Jev and OpenAI) skip the sandbox and receive only the variables their registry entry names in `secrets`. OpenAI's adapter translates the lab contract to the dedicated Decisions endpoint; labkit still validates and standardises its results. Hosted-engine warm-up and inference are billable.
+- Engines watch their parent and exit if the gateway disappears, even on `SIGKILL`. Each engine is a process group, so any helper it started goes with it.
+- The Ollama adapter doesn't talk to the Ollama you may already have running. It starts its own `ollama serve` on a private port inside the sandbox, with an empty home folder and read-only access to the model store. So those models are offline and measured like the rest, and stopping the engine frees their memory.
 - On start, the gateway kills any engines a crashed predecessor left behind.
 
 The tests check all of this: the network probe engine reports `blocked`, secrets never appear in an engine's environment,

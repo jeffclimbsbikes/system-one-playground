@@ -6,11 +6,14 @@ engine card.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `make lab` says the address is in use | Something else is on port 8080 | `uv run --project gateway lab --port 8090 --open` |
-| Engine card says **Weights not downloaded** | That engine's model isn't in the Hugging Face cache | `make weights` (small models) or `make weights-all` |
+| Engine card says **Weights not downloaded** | That engine's model isn't downloaded, or `engines.toml` now pins a newer revision | `make weights WEIGHTS=<engine id>`, or `make weights-all` |
 | **Needs about N GB and M GB is free** | The memory guard, based on the engine's last peak or its size | Stop another engine, close a heavy app, or click *Start anyway* |
-| Engine shows **failed** with a traceback | Load error: often out of memory, sometimes a corrupt download | Read the log. For a corrupt download: `rm -rf ~/.cache/huggingface/hub/models--<org>--<name>` and `make weights-all` |
+| Engine shows **failed** with a traceback | Load error: often out of memory, sometimes a corrupt download | Read the log. For a corrupt download: `rm -rf ~/.cache/huggingface/hub/models--<org>--<name>` and `make weights WEIGHTS=<engine id>` |
 | Engine shows **crashed** | The process exited; usually the OS killed it for memory | Check the log's last lines. Run the 4B models one at a time on 32 GB Macs |
+| **Ollama is not installed**, or its weights are skipped | D3.1 Nano, Perplexity and Nemotron run on Ollama | `brew install ollama`, then `make weights WEIGHTS=<engine id>`. It doesn't need to be running: each engine starts its own private copy |
+| Ollama engine says the model is **not a decision model** | Your Ollama is older than the model needs | `brew upgrade ollama`, or update the app |
 | Decider, Kev or Qwen take 9–13 s per request | They're on `cpu`; Qwen3.5's recurrent layers have no fast CPU kernels | Stop, pick `mps` (Decider, Qwen) or `mlx` (Kev), start again |
+| Decider warns *MPS patch requires Transformers ≥5.17 …; got 5.27.1* | Decider's optional speed-up doesn't recognise newer Transformers | Harmless: it runs without the speed-up, and Decider 2B was no slower that way in a quick test |
 | First request after start is slow (0.3–1 s) | Metal compiles kernels for each new input shape | Use `repeat` in the Playground for steady-state numbers |
 | `make setup` says some slices couldn't be fetched | The Hugging Face datasets server rate-limits | Run `make datasets` again later. Everything else works meanwhile |
 | `make weights` stalls or fails | Hugging Face rate limit for anonymous downloads | `export HF_TOKEN=hf_…` (a free read token) and rerun |

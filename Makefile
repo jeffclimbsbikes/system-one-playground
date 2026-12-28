@@ -1,4 +1,4 @@
-ENGINES := laya decider kev jev
+ENGINES := laya decider kev ollama jev openai
 PY_PROJECTS := labkit gateway $(addprefix engines/,$(ENGINES))
 LAB := uv run --project gateway
 
@@ -18,13 +18,13 @@ setup: ## install every environment, build the UI, fetch the datasets
 	cd ui && npm ci --silent
 	$(MAKE) ui
 	-$(LAB) python -m gateway.fetch_datasets
-	@printf "\nSetup done. Next: make weights (small models, ~6 GB) or make weights-all (~37 GB), then make lab.\n"
+	@printf "\nSetup done. Next: make weights (quickstart models, ~8 GB) or make weights-all (~54 GB), then make lab.\n"
 
-weights: ## download the small models: Laya, Decider 0.8B, Kev 0.8B (~6 GB)
-	./scripts/download-weights.sh small
+weights: ## download the quickstart models, or name engines: make weights WEIGHTS="kev-4b pplx-flash"
+	$(LAB) python -m gateway.fetch_weights $(or $(WEIGHTS),small)
 
-weights-all: ## download every local model (~37 GB)
-	./scripts/download-weights.sh all
+weights-all: ## download every local model (~54 GB)
+	$(LAB) python -m gateway.fetch_weights all
 
 datasets: ## fetch any missing benchmark slices (add FORCE=1 to rebuild all)
 	$(LAB) python -m gateway.fetch_datasets $(if $(FORCE),--force)
@@ -45,12 +45,15 @@ test-fast: ## Python and UI unit tests plus typecheck
 	cd labkit && uv run pytest -q
 	cd gateway && uv run pytest -q
 	cd engines/jev && uv run pytest -q
+	cd engines/openai && uv run pytest -q
+	cd engines/ollama && uv run pytest -q
 	cd ui && npx tsc --noEmit -p . && npm test --silent
 
-test-engines: ## adapter tests against real weights (Laya on CPU, Decider on MPS)
+test-engines: ## adapter tests against real weights (Laya on CPU, Decider on MPS, D3.1 Nano on Ollama)
 	cd engines/laya && uv run pytest -q
 	cd engines/decider && uv run pytest -q
 	cd engines/kev && uv run pytest -q
+	cd engines/ollama && OLLAMA_REAL_MODEL=d3.1-nano:2b uv run pytest -q
 
 e2e: ui ## browser tests against a throwaway gateway on :8099
 	cd ui && npx playwright test

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
 import threading
 import time
 
@@ -31,11 +32,17 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def watch_parent(parent: int) -> None:
-    """Exit as soon as the parent dies, even if it was SIGKILLed and never got to stop us."""
+    """Exit as soon as the parent dies, even if it was SIGKILLed and never got to stop us.
+
+    The gateway starts each engine as its own process group, so any helper the engine
+    started (Ollama and its runner) goes with it.
+    """
 
     def loop() -> None:
         while True:
             if os.getppid() != parent:
+                if os.getpgrp() == os.getpid():
+                    os.killpg(os.getpid(), signal.SIGKILL)
                 os._exit(0)
             time.sleep(0.5)
 

@@ -12,9 +12,9 @@ it shows up in the Playground, Benchmarks and Load test like everything else.
 
 ## What to know
 
-- **Data leaves your machine.** Everything you send to the Jev engine goes to TypeSafe. Local engines never make network calls; Jev is the one exception, and its card says so.
+- **Data leaves your machine.** Everything you send to the Jev engine goes to TypeSafe. Local engines never make network calls; only the hosted engines (Jev and OpenAI) do, and their cards say so.
 - **The key stays with Jev.** Only the Jev proxy process receives `TYPESAFE_API_KEY`. Local engines get a clean environment.
-- **The model is pinned** to `jev-1.13.0`, not `jev-latest`, which has changed answers between runs. To try another version, change `model` in `engines.toml`.
+- **The model is pinned** to `jev-1.16.0` (2026-12-16, supported until at least 2028-12-16), not `jev-latest`, which moves to new models. To try another version, change `model` in `engines.toml`.
 - **Costs are tiny but real.**
   - A 100-item benchmark on one dataset uses roughly 10–30k tokens, well under a cent.
   - Load tests multiply that, and count against the rate limit (1,200 requests/minute).

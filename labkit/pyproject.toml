@@ -1,6 +1,6 @@
 [project]
 name = "labkit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Shared /v1/systemone contract and engine server for System One Playground"
 requires-python = ">=3.12"
 dependencies = [

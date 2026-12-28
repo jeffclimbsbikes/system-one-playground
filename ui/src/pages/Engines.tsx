@@ -46,8 +46,8 @@ export function EnginesPage() {
           <h1>Engines</h1>
           <p>
             Each local engine is its own process in a macOS sandbox: no outbound network, offline weights, no secrets in its
-            environment, and file writes limited to its project and caches. Memory is the process's physical footprint, which on
-            Apple Silicon includes GPU buffers that RSS misses.
+            environment, and file writes limited to its project and caches. Memory covers the engine and its
+            helper processes, including the GPU buffers and mapped weights that a single macOS counter misses.
           </p>
         </div>
         {system && (
@@ -178,7 +178,7 @@ function EngineCard({ engine: e }: { engine: Engine }) {
         <div className="engine-arch">{e.architecture}</div>
         <div className="row wrap" style={{ gap: 6 }}>
           <span className="tag">{e.license}</span>
-          {e.remote && <span className="tag">remote · sends data to TypeSafe</span>}
+          {e.remote && <span className="tag">remote · sends data off this Mac</span>}
           <a className="small" href={e.source.startsWith("http") ? e.source : undefined} target="_blank" rel="noreferrer">
             {e.source.startsWith("http") ? "source ↗" : e.source}
           </a>
@@ -207,12 +207,12 @@ function EngineCard({ engine: e }: { engine: Engine }) {
 
       <div className="engine-live">
         {e.missing_secrets.length > 0 ? (
-          <JevSetup />
+          e.missing_secrets.includes("TYPESAFE_API_KEY") ? <JevSetup /> : <RemoteSetup engine={e} />
         ) : e.missing_weights.length > 0 ? (
           <div className="callout warn">
             <span className="icon">↓</span>
             <div>
-              Weights not downloaded yet. Run <code>make weights-all</code>
+              Weights not downloaded yet. Run <code>make weights WEIGHTS={e.id}</code>
               <div className="small muted">Missing: {e.missing_weights.join(", ")}</div>
             </div>
           </div>
@@ -346,6 +346,19 @@ function EngineCard({ engine: e }: { engine: Engine }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function RemoteSetup({ engine }: { engine: Engine }) {
+  return (
+    <div className="callout">
+      <span className="icon">🔑</span>
+      <div className="small">
+        <strong>Needs API credentials</strong>
+        <div>Put {engine.missing_secrets.map((key) => <code key={key}>{key}=… </code>)} in <code>.env</code> at the lab root.</div>
+        <div className="muted">The lab picks it up without a restart. Only this engine receives these credentials. Starting a hosted engine runs a billable warm-up.</div>
+      </div>
     </div>
   );
 }

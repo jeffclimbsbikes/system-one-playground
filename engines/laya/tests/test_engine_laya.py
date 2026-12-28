@@ -1,16 +1,33 @@
-"""Needs the Laya weights (downloaded on first run). Runs on CPU so it works anywhere."""
+"""Needs the Laya weights at SHA (`hf download convaiinnovations/laya --revision SHA`). Runs on CPU so it works anywhere."""
+
+import sys
 
 import pytest
 
 import engine_laya
 from laya.common import build_sequence, serialize_state
 
+SHA = "ed6524f5ce8961e6b8dbd25004fa9b8ac8e80ec5"
 Q = {"type": "choice", "instructions": "Which team?", "criteria": {"billing": "refunds", "tech": "bugs"}}
 
 
 @pytest.fixture(scope="module")
 def predictor():
-    return engine_laya.load("english", "cpu", 4)
+    return engine_laya.load(f"english@{SHA}", "cpu", 4)
+
+
+def test_info_reports_repo_and_revision(predictor):
+    i = predictor.info()
+    assert (i["repo"], i["revision"]) == ("convaiinnovations/laya", SHA)
+
+
+@pytest.mark.parametrize("name", ["multilingual", "typed-decisions"])
+def test_pinned_subfolder_loads_and_predicts(name):
+    p = engine_laya.load(f"{name}@{SHA}", "cpu", 4)
+    i = p.info()
+    assert (i["repo"], i["revision"]) == (f"convaiinnovations/laya/{name}", SHA)
+    assert p.predict("I was charged twice", {"team": Q})["answers"]["team"]["choice"] in Q["criteria"]
+    assert "vegaml" not in sys.modules
 
 
 def kept_state_tokens(p, state, q):
@@ -58,4 +75,4 @@ def test_criteria_only_noul_gets_instructions(predictor):
 
 def test_unknown_model_is_rejected():
     with pytest.raises(ValueError, match="unknown Laya model"):
-        engine_laya.load("klingon", "cpu", None)
+        engine_laya.load(f"klingon@{SHA}", "cpu", None)

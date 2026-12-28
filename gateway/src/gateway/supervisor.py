@@ -24,7 +24,7 @@ from typing import Any
 import httpx
 import psutil
 
-from .config import HOME_CACHE, LOG_DIR, RUN_DIR, EngineSpec, load_dotenv, missing_weights
+from .config import HF_CACHE, HOME_CACHE, LOG_DIR, OLLAMA_MODELS, RUN_DIR, EngineSpec, load_dotenv, missing_weights
 from .procmon import ProcessMeter, ProcSample, SystemSample, system_sample
 from .store import Store
 
@@ -119,6 +119,14 @@ def log_tail(path: Path, lines: int = 25) -> str:
     return "\n".join([line for line in text if not line.startswith(noise)][-lines:])
 
 
+def _signal_group(run: EngineRun, sig: signal.Signals) -> None:
+    """Signal the engine and any helper processes it started."""
+    try:
+        os.killpg(run.proc.pid, sig)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 class Supervisor:
     def __init__(self, specs: dict[str, EngineSpec], store: Store, sandbox: bool = True):
         self.specs = specs
@@ -180,7 +188,8 @@ class Supervisor:
             secrets = load_dotenv()
             env.update({k: secrets.get(k) or os.environ[k] for k in spec.secrets if secrets.get(k) or os.environ.get(k)})
         else:
-            env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
+            env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_HUB_CACHE": str(HF_CACHE),
+                        "OLLAMA_MODELS": str(OLLAMA_MODELS)})
         return env
 
     def _command(self, spec: EngineSpec, device: str, threads: int | None, port: int) -> list[str]:
@@ -208,7 +217,7 @@ class Supervisor:
         if not spec.installed:
             raise EngineError(409, f"{spec.label} is not installed: run `make setup`")
         if missing := missing_weights(spec.weights):
-            raise EngineError(409, f"{spec.label} needs weights that aren't downloaded ({', '.join(missing)}): run `make weights-all`")
+            raise EngineError(409, f"{spec.label} needs weights that aren't downloaded ({', '.join(missing)}): run `make weights WEIGHTS={engine_id}`")
         async with self._lock(engine_id):
             existing = self.runs.get(engine_id)
             if existing and existing.alive:
@@ -271,9 +280,10 @@ class Supervisor:
             await asyncio.sleep(0.2)
 
     def _mark_exited(self, run: EngineRun) -> None:
-        if run.status in ("stopping", "stopped"):
+        if run.status in ("stopping", "stopped", "exited"):
             return
         code = run.proc.returncode
+        _signal_group(run, signal.SIGKILL)
         run.status = "exited"
         run.error = f"process exited with code {code}\n{log_tail(run.log_path)}"
 
@@ -284,18 +294,13 @@ class Supervisor:
         async with self._lock(engine_id):
             run.status = "stopping"
             if run.alive:
-                try:
-                    os.killpg(run.proc.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
+                _signal_group(run, signal.SIGTERM)
                 try:
                     await asyncio.to_thread(run.proc.wait, STOP_GRACE)
                 except subprocess.TimeoutExpired:
-                    try:
-                        os.killpg(run.proc.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                    await asyncio.to_thread(run.proc.wait)
+                    pass
+                _signal_group(run, signal.SIGKILL)
+                await asyncio.to_thread(run.proc.wait)
             run.status = "stopped"
             if run.peak_footprint:
                 self.store.record_peak(run.spec.id, run.device, run.peak_footprint)

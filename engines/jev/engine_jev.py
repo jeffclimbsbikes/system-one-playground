@@ -1,9 +1,8 @@
 """Jev (TypeSafe AI): the hosted reference model, reached over HTTPS.
 
 Needs TYPESAFE_API_KEY. TYPESAFE_BASE_URL overrides the endpoint. The model id is pinned
-(jev-1.13.0 by default) because jev-latest has changed answers between runs. This is the
-one engine that sends data off the machine, and its CPU and memory numbers measure the
-proxy process, not the model.
+in engines.toml because jev-latest moves to new models. This engine sends data off the
+machine, and its CPU and memory numbers measure the proxy process, not the model.
 """
 
 from __future__ import annotations
@@ -74,5 +73,5 @@ def _detail(r: httpx.Response) -> str:
 def load(model: str, device: str, threads: int | None) -> JevPredictor:
     key = os.environ.get("TYPESAFE_API_KEY", "").strip()
     if not key:
-        raise RuntimeError("TYPESAFE_API_KEY is not set; see README.md, 'Getting a Jev key'")
+        raise RuntimeError("TYPESAFE_API_KEY is not set; see docs/runbooks/jev.md")
     return JevPredictor(model, key, os.environ.get("TYPESAFE_BASE_URL", DEFAULT_BASE_URL))

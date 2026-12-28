@@ -1,5 +1,11 @@
 # Add an engine
 
+**Is it in [Ollama's library](https://ollama.com/search?c=decision) as a decision model?** Then there's no code to write. Copy the
+`d3.1-nano` entry in `engines.toml`, change `id`, `label`, `model`, `weights` (`ollama://name:tag`) and the facts, then skip to
+[step 4](#4-prove-it).
+
+Otherwise:
+
 An engine is a uv project with a `load()` function. labkit turns it into a `/v1/systemone` server; the gateway runs it
 in the sandbox and measures it.
 
@@ -7,13 +13,14 @@ in the sandbox and measures it.
 
 ```bash
 mkdir -p engines/myengine && cd engines/myengine
-uv init --bare --python 3.12 --name engine-myengine
+uv init --bare --python 3.13 --name engine-myengine
 uv add --editable ../../labkit
 uv add <your model's packages>
 uv add --dev pytest
 ```
 
-Add this to its `pyproject.toml` so tests can import the adapter:
+In its `pyproject.toml`, set `requires-python = ">=3.13,<3.14"` so every Mac installs the same Python, and add this so tests can
+import the adapter:
 
 ```toml
 [tool.pytest.ini_options]
@@ -67,25 +74,24 @@ id = "myengine"
 label = "My Engine 1B"
 project = "engines/myengine"
 loader = "engine_myengine:load"
-model = "org/my-engine-1b"
+model = "org/my-engine-1b@<commit>"
 devices = ["mps", "cpu"]            # the first one is the default
 params = 1_000_000_000
 architecture = "what it is, in one line"
 license = "Apache-2.0"
 source = "https://huggingface.co/org/my-engine-1b"
-weights = ["org/my-engine-1b"]      # repos to download; "repo:subfolder" counts only part of a repo
+weights = ["org/my-engine-1b@<commit>"]   # what `make weights` downloads; pin the revision
 note = "Anything a user should know before starting it."
 ```
 
 Then:
 1. Add `myengine` to `ENGINES` in the `Makefile`, so `make setup` installs it.
-2. Add its repos to `scripts/download-weights.sh`.
-3. Optionally, give it a colour slot in `ui/src/lib/colors.ts`. Otherwise it's drawn in neutral grey.
+2. Optionally, give it a colour slot in `ui/src/lib/colors.ts`. Otherwise it's drawn in neutral grey.
 
 ## 4. Prove it
 
 ```bash
-make setup && make weights-all
+make setup && make weights WEIGHTS=myengine
 make lab                                    # then, in another terminal:
 make verify ENGINES_TO_VERIFY=myengine      # 12 contract checks, inside the sandbox
 make suite SUITE_ENGINES=myengine           # benchmark it on every dataset

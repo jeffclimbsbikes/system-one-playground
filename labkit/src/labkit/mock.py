@@ -10,6 +10,7 @@ description. Model names select behaviour:
     fail-load      raises while loading
     fail-predict   raises on every request
     exit-load      the process exits with code 3 while loading
+    helper         starts a child process, as engines that wrap another runner do
     probe-network  tries to reach the internet while loading; /info reports whether it could
 """
 
@@ -91,6 +92,11 @@ def load(model: str, device: str, threads: int | None) -> MockPredictor:
 
         os._exit(3)
     predictor = MockPredictor(model)
+    if model == "helper":
+        import subprocess
+        import sys
+
+        subprocess.Popen([sys.executable, "-c", "import time; held = bytearray(80_000_000); time.sleep(600)"])
     if model == "probe-network":
         import socket
 

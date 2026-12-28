@@ -1,6 +1,7 @@
 """Laya (Convai Innovations): ModernBERT / mmBERT encoder with a decision head.
 
-Models: english (repo root), multilingual, typed-decisions — subfolders of convaiinnovations/laya.
+Models: english (repo root), multilingual, typed-decisions — subfolders of convaiinnovations/laya,
+each optionally pinned to a Hub commit as "english@<sha>".
 Laya truncates long state silently; this adapter measures the room each question leaves for
 the state and reports a warning when the state did not fit.
 """
@@ -20,17 +21,19 @@ SUBFOLDERS = {"english": None, "multilingual": "multilingual", "typed-decisions"
 
 class LayaPredictor:
     def __init__(self, model: str, device: str):
-        if model not in SUBFOLDERS:
+        name, _, revision = model.partition("@")
+        if name not in SUBFOLDERS:
             raise ValueError(f"unknown Laya model {model!r}; expected one of {sorted(SUBFOLDERS)}")
-        self.model = model
-        self.agent = laya.load(REPO, device=device, subfolder=SUBFOLDERS[model])
+        self.subfolder = SUBFOLDERS[name]
+        self.agent = laya.load(REPO, device=device, subfolder=self.subfolder, revision=revision or None)
         self.max_len = int(self.agent.cfg.get("max_len", 512))
         self.head_max_len = int(self.agent.cfg.get("head_max_len", 192))
 
     def info(self) -> dict[str, Any]:
         return {
             "backend": f"torch {torch.__version__}",
-            "repo": REPO + (f"/{SUBFOLDERS[self.model]}" if SUBFOLDERS[self.model] else ""),
+            "repo": REPO + (f"/{self.subfolder}" if self.subfolder else ""),
+            "revision": self.agent.revision,
             "params": sum(p.numel() for p in self.agent.model.parameters()),
             "dtype": str(next(self.agent.model.parameters()).dtype).removeprefix("torch."),
             "context_tokens": self.max_len,

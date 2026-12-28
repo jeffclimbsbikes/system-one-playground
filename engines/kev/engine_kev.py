@@ -1,6 +1,7 @@
 """Kev (Jared Palmer): Qwen3.5 base + LoRA + pointer head, shipped as adapters on the Hub.
 
-Models: jaredpalmer/kev-0.8b, -4b, -9b (each pulls its Qwen3.5 base on first load).
+Models: jaredpalmer/kev-0.8b, -4b, -9b (each pulls its Qwen3.5 base on first load),
+optionally pinned to a Hub commit as "repo@<sha>"; the adapter itself names its base's commit.
 Devices: "mlx" runs on the Apple GPU through MLX (Kev's own serving default on Apple
 Silicon); "mps" runs the torch path on the Apple GPU; "cpu" runs torch in float32.
 """
@@ -34,10 +35,13 @@ class KevPredictor:
     def info(self) -> dict[str, Any]:
         s = self.server
         meta = s.checkpoint.meta
+        repo, _, revision = self.model.partition("@")
         return {
             "backend": s.model.backend,
-            "repo": self.model,
+            "repo": repo,
+            "revision": revision or None,
             "base_model": meta.base,
+            "base_revision": meta.base_revision,
             "dtype": str(s.model.dtype).removeprefix("torch."),
             "temperature": s.model.head.temperature,
             "prefix_cache": {"hits": s.prefix_cache.hits, "misses": s.prefix_cache.misses},
